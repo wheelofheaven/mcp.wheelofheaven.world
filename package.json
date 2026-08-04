@@ -1,0 +1,32 @@
+{
+  "name": "@wheelofheaven/mcp",
+  "version": "0.1.0",
+  "description": "Read-only MCP server for the Wheel of Heaven corpus — wraps the static JSON API at api.wheelofheaven.world",
+  "license": "CC0-1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wheelofheaven/mcp.wheelofheaven.world"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "agents": "^0.0.109",
+    "fuse.js": "^7.0.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260730.0",
+    "typescript": "^5.5.0",
+    "wrangler": "^4.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "workerd@1.20260730.1": true
+  }
+}

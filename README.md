@@ -1,0 +1,51 @@
+# mcp.wheelofheaven.world
+
+Read-only [MCP](https://modelcontextprotocol.io/) server for the Wheel of Heaven corpus.
+It wraps the static JSON API at [api.wheelofheaven.world](https://api.wheelofheaven.world/v1/) so AI agents can search and retrieve the corpus with full epistemic metadata (claim types, editorial passes, citations).
+
+Design rationale and tool-surface spec: `.claude/plans/strategy-mcp-server.md` in the [org `.claude` repo](https://github.com/wheelofheaven/.claude).
+
+## Endpoints
+
+- `/mcp` — Streamable HTTP (canonical)
+- `/sse` — legacy SSE transport
+- `/` — server info (JSON)
+
+## Tools (phase 1)
+
+| Tool | Purpose |
+|---|---|
+| `search_corpus` | Fuzzy full-text search over wiki, timeline, library books, articles, and news (~290 documents; token-AND with OR fallback) |
+| `get_entry` | One wiki/timeline/articles/news entry as markdown with `claim_type`, `editorial_pass`, typed related-content edges, and canonical citation URLs; 9-language support via `lang` |
+
+Planned (see the RFC): `get_passage`, `get_source`, `compare_traditions`, `query_graph`, `get_interpretation`, `get_method`, `get_glossary_term`.
+
+## Development
+
+```bash
+npm install
+npm run dev        # wrangler dev on :8787
+npm run typecheck
+npm run deploy     # wrangler deploy (needs Cloudflare auth)
+```
+
+The server is stateless over the upstream API: every tool call fetches
+`api.wheelofheaven.world/v1/…`, with the ~600 KB search corpus cached
+in-memory per isolate for one hour (matching the API's edge-cache TTL).
+
+## Architecture
+
+- Cloudflare Workers + [`agents`](https://www.npmjs.com/package/agents) SDK (`McpAgent` Durable Object)
+- `src/server.ts` — transport-agnostic tool registration (reused by the future npm stdio build)
+- `src/api.ts` — `/v1/` client + search-corpus cache
+- `src/html.ts` — deterministic `body_html` → markdown conversion
+
+## Related repositories
+
+- [api.wheelofheaven.world](https://github.com/wheelofheaven/api.wheelofheaven.world) — the static JSON API this server wraps
+- [www.wheelofheaven.world](https://github.com/wheelofheaven/www.wheelofheaven.world) — the human-facing site
+- [core](https://github.com/wheelofheaven/core) — the research corpus (claim model; `get_claim` lands here in v2)
+
+## License
+
+CC0-1.0 — like the corpus itself.
