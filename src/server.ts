@@ -46,7 +46,7 @@ function err(message: string, extra?: Record<string, unknown>): ToolResult {
 
 export function createServer(): McpServer {
   const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
-  registerTools(server);
+  registerAll(server);
   return server;
 }
 
@@ -175,4 +175,419 @@ export function registerTools(server: McpServer): void {
 function apiErr(e: unknown): ToolResult {
   if (e instanceof ApiError) return err("upstream_api_error", { status: e.status, path: e.path });
   return err("internal_error", { message: e instanceof Error ? e.message : String(e) });
+}
+
+const DATASETS = [
+  "flood-myths",
+  "divine-council-index",
+  "theomachy-crossrefs",
+  "world-ages",
+  "prophets-and-religions",
+] as const;
+
+const EDGE_TYPES = [
+  "see_also",
+  "in_body",
+  "cites_source",
+  "same_tradition",
+  "same_age",
+  "comparison_of",
+] as const;
+
+const GRAPH_SECTIONS = ["wiki", "timeline", "articles", "news", "library"] as const;
+
+const CONTEXT_TOPICS: Record<string, string> = {
+  overview: "/v1/context/",
+  hypothesis: "/v1/context/hypothesis/",
+  terminology: "/v1/context/terminology/",
+  timeline: "/v1/context/timeline/",
+  sources: "/v1/context/sources/",
+  method: "/v1/context/method/",
+};
+
+const INTERPRETATION_NOTE =
+  "This is the Wheel of Heaven interpretation layer: a Raëlian-canon-centred " +
+  "reading, not mainstream scholarly consensus. claim_type labels apply " +
+  "(framework/speculative content is the project's own position).";
+
+function rowMatches(row: Record<string, unknown>, filter: string): boolean {
+  const needle = filter.toLowerCase();
+  return Object.values(row).some((v) => typeof v === "string" && v.toLowerCase().includes(needle));
+}
+
+export function registerFactTools(server: McpServer): void {
+  server.tool(
+    "get_passage",
+    "Fetch a chapter of a digitized primary source text from the Wheel of Heaven " +
+      "library (Genesis, Atrahasis, Epic of Gilgamesh, Enuma Elish, the Book of " +
+      "Enoch, the Raëlian books, and ~120 more) as numbered paragraphs with stable " +
+      "reference IDs (e.g. GEN-1:26). Optionally filter to one verse/paragraph " +
+      "with ref. This is the primary-source tool: it returns the text itself, " +
+      "not interpretation. Find book slugs with search_corpus (section=library). " +
+      "English editions in v1.",
+    {
+      book: z.string().min(1).describe("Library book slug, e.g. 'genesis' or 'epic-of-gilgamesh'"),
+      chapter: z.number().int().min(1).describe("Chapter number (1-based)"),
+      ref: z
+        .string()
+        .optional()
+        .describe("Filter to paragraphs whose refId/verseRef contains this, e.g. 'GEN-1:26' or '1:26'"),
+    },
+    async ({ book, chapter, ref }) => {
+      try {
+        const envl = await getJson(`/v1/library/books/${book}/chapters/${chapter}`);
+        const d = envl.data ?? {};
+        let paragraphs: any[] = d.paragraphs ?? [];
+        if (ref) {
+          const needle = ref.toLowerCase();
+          paragraphs = paragraphs.filter(
+            (p) =>
+              (typeof p.refId === "string" && p.refId.toLowerCase().includes(needle)) ||
+              (typeof p.verseRef === "string" && p.verseRef.toLowerCase().includes(needle)),
+          );
+        }
+        return ok({
+          book: d.bookSlug ?? book,
+          book_code: d.bookCode,
+          chapter: d.n ?? chapter,
+          chapter_title: d.title,
+          ref_filter: ref ?? null,
+          paragraph_count: paragraphs.length,
+          paragraphs,
+          translation: d.translation ?? null,
+          attribution: {
+            license: "CC0-1.0",
+            cite_html: `${WWW_BASE}/library/${book}/${chapter}/`,
+            cite_json: `${API_BASE}/v1/library/books/${book}/chapters/${chapter}`,
+            project: "Wheel of Heaven",
+          },
+        });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          try {
+            const meta = await getJson(`/v1/library/books/${book}/meta`);
+            return err("chapter_not_found", {
+              book,
+              chapter,
+              available_chapters: meta.data?.chapters ?? null,
+            });
+          } catch {
+            return err("book_not_found", {
+              book,
+              hint: "Use search_corpus with section=library to find book slugs.",
+            });
+          }
+        }
+        return apiErr(e);
+      }
+    },
+  );
+
+  server.tool(
+    "get_source",
+    "Look up the Wheel of Heaven bibliography (source program). Pass id for one " +
+      "full source record (description, author, publish date, licensing, link); " +
+      "pass query to search records by title/family/stance. Every record carries " +
+      "the source-program classification: source_family, stance " +
+      "(supportive/neutral/critical/mixed), and relation_to_wheel — the " +
+      "bibliography deliberately includes critical and skeptical sources.",
+    {
+      id: z.string().optional().describe("Stable source ID, e.g. 'a-gentlemans-joyous-esotericism'"),
+      query: z.string().optional().describe("Search terms matched against id, title, family, stance"),
+      limit: z.number().int().min(1).max(50).optional().describe("Max search results (default 10)"),
+    },
+    async ({ id, query, limit }) => {
+      try {
+        if (id) {
+          const envl = await getJson(`/v1/sources/${id}/`);
+          return ok({
+            ...envl.data,
+            attribution: {
+              license: "CC0-1.0",
+              cite_html: `${WWW_BASE}/sources/${id}/`,
+              cite_json: `${API_BASE}/v1/sources/${id}/`,
+            },
+          });
+        }
+        if (!query) return err("missing_argument", { hint: "Pass id or query." });
+        const envl = await getJson("/v1/sources/");
+        const data = envl.data;
+        const list: any[] = Array.isArray(data)
+          ? data
+          : ((Object.values(data).find(Array.isArray) as any[]) ?? []);
+        const matches = list.filter((s) => rowMatches(s, query)).slice(0, limit ?? 10);
+        return ok({
+          query,
+          total_sources: list.length,
+          matches,
+          hint: "Call get_source with an id for the full record.",
+        });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          return err("source_not_found", { id, hint: "Search with query instead." });
+        }
+        return apiErr(e);
+      }
+    },
+  );
+
+  server.tool(
+    "compare_traditions",
+    "Return rows from one of the Wheel of Heaven comparative-mythology datasets: " +
+      "flood-myths (survivor, decreeing power, warner, vessel, birds, landing " +
+      "place across 8 traditions), divine-council-index, theomachy-crossrefs " +
+      "(divine-combat motifs), world-ages (precessional ages), or " +
+      "prophets-and-religions. Source-grounded comparison tables with links to " +
+      "the digitized texts — no interpretation applied. CC0; also on Hugging " +
+      "Face and Kaggle.",
+    {
+      dataset: z.enum(DATASETS).describe("Which comparative dataset"),
+      filter: z
+        .string()
+        .optional()
+        .describe("Case-insensitive substring match across row values, e.g. 'mesopotamian'"),
+    },
+    async ({ dataset, filter }) => {
+      try {
+        const raw = (await getJson(`/v1/datasets/${dataset}.json`)) as unknown as Record<string, any>;
+        let rows: any[] = raw.rows ?? [];
+        if (filter) rows = rows.filter((r) => rowMatches(r, filter));
+        return ok({
+          dataset,
+          name: raw.name,
+          description: raw.description,
+          columns: raw.columns ?? null,
+          total_rows: raw.count ?? (raw.rows ?? []).length,
+          returned_rows: rows.length,
+          rows,
+          attribution: {
+            license: raw.license ?? "CC0-1.0",
+            landing_page: raw.landing_page,
+            cite_json: `${API_BASE}/v1/datasets/${dataset}.json`,
+          },
+        });
+      } catch (e) {
+        return apiErr(e);
+      }
+    },
+  );
+
+  server.tool(
+    "query_graph",
+    "Query the typed Wheel of Heaven content graph: the 1-hop ego network of any " +
+      "corpus node, with typed edges (see_also, in_body, cites_source, " +
+      "same_tradition, same_age, comparison_of) in both directions plus resolved " +
+      "neighbor titles/URLs. Useful for finding everything connected to a " +
+      "concept, or how two entries relate.",
+    {
+      section: z.enum(GRAPH_SECTIONS).describe("Section of the node"),
+      slug: z.string().min(1).describe("Node slug, e.g. 'elohim'"),
+      edge_type: z.enum(EDGE_TYPES).optional().describe("Only return edges of this type"),
+    },
+    async ({ section, slug, edge_type }) => {
+      try {
+        const envl = await getJson(`/v1/graph/${section}/${slug}/`);
+        const d = envl.data ?? {};
+        const filt = (edges: any[]) => (edge_type ? edges.filter((e) => e.type === edge_type) : edges);
+        const out = filt(d.out ?? []);
+        const inn = filt(d.in ?? []);
+        const kept = new Set([...out.map((e: any) => e.target), ...inn.map((e: any) => e.source)]);
+        const neighbors = (d.neighbors ?? []).filter((n: any) => kept.has(n.id));
+        return ok({
+          node: d.node ?? { id: `${section}/${slug}` },
+          edge_type: edge_type ?? "all",
+          out_edges: out,
+          in_edges: inn,
+          neighbors,
+          attribution: {
+            license: "CC0-1.0",
+            cite_json: `${API_BASE}/v1/graph/${section}/${slug}/`,
+            full_graph_dataset: `${API_BASE}/v1/graph/content-graph.json`,
+          },
+        });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) {
+          return err("node_not_found", { section, slug, hint: "Use search_corpus to find valid slugs." });
+        }
+        return apiErr(e);
+      }
+    },
+  );
+}
+
+export function registerInterpretationTools(server: McpServer): void {
+  server.tool(
+    "get_interpretation",
+    "Return the Wheel of Heaven interpretive framework's reading of a topic — " +
+      "explicitly the project's own Raëlian-canon-centred position, NOT " +
+      "mainstream consensus. Accepts a framework topic (overview, hypothesis, " +
+      "terminology, timeline, sources, method) for the curated narrative " +
+      "documents, or any other term to get the framework reading from the " +
+      "closest wiki entry. Use fact-layer tools (get_passage, " +
+      "compare_traditions) for source-grounded data without this framing.",
+    {
+      topic: z.string().min(1).describe("Framework topic or any concept, e.g. 'hypothesis' or 'flood'"),
+    },
+    async ({ topic }) => {
+      try {
+        const key = topic.trim().toLowerCase();
+        const contextPath = CONTEXT_TOPICS[key];
+        if (contextPath) {
+          const envl = await getJson(contextPath);
+          return ok({
+            topic: key,
+            kind: "context_document",
+            interpretation_note: INTERPRETATION_NOTE,
+            document: envl.data,
+            attribution: { license: "CC0-1.0", cite_json: `${API_BASE}${contextPath}` },
+          });
+        }
+        const corpus = await getCorpus();
+        const hits = corpus.fuse
+          .search(key.split(/\s+/).join(" "), { limit: 10 })
+          .filter((h) => h.item.section === "wiki");
+        if (hits.length === 0) {
+          return err("no_wiki_entry_found", {
+            topic,
+            hint: `Try a framework topic (${Object.keys(CONTEXT_TOPICS).join(", ")}) or search_corpus.`,
+          });
+        }
+        const best = hits[0].item;
+        const envl = await getJson(`/v1/wiki/${best.slug}/`);
+        const d = envl.data ?? {};
+        return ok({
+          topic,
+          kind: "wiki_reading",
+          interpretation_note: INTERPRETATION_NOTE,
+          entry: best.slug,
+          title: d.title,
+          claim_type: d.claim_type || "unlabeled",
+          editorial_pass: d.editorial_pass,
+          summary: d.description ?? best.text.slice(0, 400),
+          attribution: {
+            license: "CC0-1.0",
+            cite_html: envl.links?.canonical_html ?? urlsFor("wiki", best.slug).html,
+            cite_json: `${API_BASE}/v1/wiki/${best.slug}/`,
+          },
+          hint: "Call get_entry(section='wiki', slug='" + best.slug + "') for the full entry.",
+        });
+      } catch (e) {
+        return apiErr(e);
+      }
+    },
+  );
+
+  server.tool(
+    "get_method",
+    "Return the Wheel of Heaven editorial methodology: the claim_type taxonomy " +
+      "(direct/framework/inferred/speculative), the six-source rule (every new " +
+      "entry cites a Raëlian, ancient-primary, scholarly, scientific, " +
+      "comparative-tradition, AND critical source), editorial passes, and " +
+      "translation policy. Call this to understand how to weigh everything else " +
+      "this server returns.",
+    {},
+    async () => {
+      try {
+        const envl = await getJson("/v1/context/method/");
+        return ok({
+          method: envl.data,
+          attribution: { license: "CC0-1.0", cite_json: `${API_BASE}/v1/context/method/` },
+        });
+      } catch (e) {
+        return apiErr(e);
+      }
+    },
+  );
+}
+
+export function registerMetaTools(server: McpServer): void {
+  server.tool(
+    "get_glossary_term",
+    "Look up a core Wheel of Heaven term (Elohim, Yahweh, precession, World " +
+      "Ages, …) in the project glossary, returning its definition and renderings " +
+      "in all 9 site languages. Pass no term to list all glossary terms.",
+    {
+      term: z.string().optional().describe("Term or term-id to look up; omit to list all terms"),
+    },
+    async ({ term }) => {
+      try {
+        const envl = await getJson("/v1/glossary/");
+        const data = envl.data ?? {};
+        const rawTerms = data.terms ?? {};
+        const list: Array<Record<string, any>> = Array.isArray(rawTerms)
+          ? rawTerms
+          : Object.entries(rawTerms).map(([id, v]) => ({
+              id,
+              ...(typeof v === "object" && v !== null ? v : { value: v }),
+            }));
+        if (!term) {
+          return ok({
+            glossary_version: data.version,
+            terms: list.map((t) => t.id ?? t.term ?? t.name),
+            hint: "Call again with term=<id> for full renderings.",
+          });
+        }
+        const needle = term.toLowerCase();
+        const termId = (t: Record<string, any>) => String(t.id ?? t.term ?? t.name ?? "").toLowerCase();
+        const exact = list.filter((t) => termId(t) === needle);
+        const matches =
+          exact.length > 0
+            ? exact
+            : list.filter((t) => termId(t).includes(needle) || JSON.stringify(t).toLowerCase().includes(needle));
+        if (matches.length === 0) {
+          return err("term_not_found", {
+            term,
+            available: list.map((t) => t.id ?? t.term ?? t.name),
+          });
+        }
+        return ok({
+          glossary_version: data.version,
+          match_mode: exact.length > 0 ? "exact_id" : "substring",
+          matches,
+          attribution: { license: "CC0-1.0", cite_json: `${API_BASE}/v1/glossary/` },
+        });
+      } catch (e) {
+        return apiErr(e);
+      }
+    },
+  );
+}
+
+export function registerResources(server: McpServer): void {
+  for (const [key, path] of Object.entries(CONTEXT_TOPICS)) {
+    server.resource(
+      `context-${key}`,
+      `woh://context/${key}`,
+      {
+        description: `Wheel of Heaven curated narrative document: ${key}`,
+        mimeType: "application/json",
+      },
+      async (uri) => {
+        const envl = await getJson(path);
+        return {
+          contents: [
+            { uri: uri.href, mimeType: "application/json", text: JSON.stringify(envl.data, null, 1) },
+          ],
+        };
+      },
+    );
+  }
+  server.resource(
+    "llms-txt",
+    "woh://llms.txt",
+    { description: "The Wheel of Heaven API llms.txt manifest", mimeType: "text/plain" },
+    async (uri) => {
+      const res = await fetch(`${API_BASE}/llms.txt`);
+      if (!res.ok) throw new Error(`llms.txt fetch failed: ${res.status}`);
+      return { contents: [{ uri: uri.href, mimeType: "text/plain", text: await res.text() }] };
+    },
+  );
+}
+
+export function registerAll(server: McpServer): void {
+  registerTools(server);
+  registerFactTools(server);
+  registerInterpretationTools(server);
+  registerMetaTools(server);
+  registerResources(server);
 }

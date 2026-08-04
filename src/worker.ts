@@ -1,12 +1,12 @@
 import { McpAgent } from "agents/mcp";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { INSTRUCTIONS, SERVER_INFO, registerTools } from "./server.js";
+import { INSTRUCTIONS, SERVER_INFO, registerAll } from "./server.js";
 
 export class WoHMcp extends McpAgent {
   server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
 
   async init(): Promise<void> {
-    registerTools(this.server);
+    registerAll(this.server);
   }
 }
 
