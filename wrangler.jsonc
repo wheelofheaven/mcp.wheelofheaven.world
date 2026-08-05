@@ -4,6 +4,12 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    {
+      "pattern": "mcp.wheelofheaven.world",
+      "custom_domain": true
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
