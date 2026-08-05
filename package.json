@@ -4,7 +4,7 @@
   "description": "Read-only MCP server for the Wheel of Heaven corpus — wraps the static JSON API at api.wheelofheaven.world",
   "license": "CC0-1.0",
   "type": "module",
-  "mcpName": "world.wheelofheaven/mcp",
+  "mcpName": "world.wheelofheaven.mcp/corpus",
   "bin": {
     "wheelofheaven-mcp": "dist/stdio.cjs"
   },

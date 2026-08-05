@@ -19,6 +19,12 @@ export default {
     if (pathname === "/sse" || pathname.startsWith("/sse/")) {
       return WoHMcp.serveSSE("/sse").fetch(request, env, ctx);
     }
+    // MCP registry domain verification (public key; namespace world.wheelofheaven.mcp/*)
+    if (pathname === "/.well-known/mcp-registry-auth") {
+      return new Response("v=MCPv1; k=ed25519; p=vgXutw0f2AR/2k6xVqdBUY6L5kUGhtLnZ2PRSiCsrxc=", {
+        headers: { "content-type": "text/plain" },
+      });
+    }
     return Response.json({
       name: SERVER_INFO.name,
       version: SERVER_INFO.version,
