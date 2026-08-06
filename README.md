@@ -11,6 +11,22 @@ Design rationale and tool-surface spec: `.claude/plans/strategy-mcp-server.md` i
 - `/sse` — legacy SSE transport
 - `/` — server info (JSON)
 
+## Install
+
+Remote (recommended — nothing to run locally):
+
+```bash
+claude mcp add --transport http wheel-of-heaven https://mcp.wheelofheaven.world/mcp
+```
+
+Local stdio via npm ([`@wheelofheaven/mcp`](https://www.npmjs.com/package/@wheelofheaven/mcp)):
+
+```bash
+npx -y @wheelofheaven/mcp
+```
+
+Registry listing: [`world.wheelofheaven.mcp/corpus`](https://registry.modelcontextprotocol.io/v0/servers?search=wheelofheaven) in the official MCP registry.
+
 ## Tools
 
 Fact layer — source-grounded data, no interpretation applied:
