@@ -178,6 +178,8 @@ function apiErr(e: unknown): ToolResult {
 }
 
 const DATASETS = [
+  "myth-index",
+  "aarne-1910-tale-types",
   "flood-myths",
   "divine-council-index",
   "theomachy-crossrefs",
@@ -334,8 +336,11 @@ export function registerFactTools(server: McpServer): void {
   server.tool(
     "compare_traditions",
     "Return rows from one of the Wheel of Heaven comparative-mythology datasets: " +
+      "myth-index (75 motif attestations across 9 families with Thompson " +
+      "Motif-Index cross-references — the spine table), aarne-1910-tale-types " +
+      "(the structured Aarne 1910 folktale-type catalogue, 603 rows), " +
       "flood-myths (survivor, decreeing power, warner, vessel, birds, landing " +
-      "place across 8 traditions), divine-council-index, theomachy-crossrefs " +
+      "place across 11 traditions), divine-council-index, theomachy-crossrefs " +
       "(divine-combat motifs), world-ages (precessional ages), or " +
       "prophets-and-religions. Source-grounded comparison tables with links to " +
       "the digitized texts — no interpretation applied. CC0; also on Hugging " +
