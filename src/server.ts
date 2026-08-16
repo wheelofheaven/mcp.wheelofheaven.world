@@ -181,6 +181,7 @@ const DATASETS = [
   "myth-index",
   "aarne-1910-tale-types",
   "grimm-khm-index",
+  "antediluvian-chronologies",
   "flood-myths",
   "divine-council-index",
   "theomachy-crossrefs",
@@ -341,7 +342,8 @@ export function registerFactTools(server: McpServer): void {
       "Motif-Index cross-references — the spine table), aarne-1910-tale-types " +
       "(the structured Aarne 1910 folktale-type catalogue, 603 rows), " +
       "grimm-khm-index (all 211 Grimm KHM tales with ATU types and " +
-      "Aarne-1910 joins), " +
+      "Aarne-1910 joins), antediluvian-chronologies (SKL kings, Berossos, " +
+      "and Genesis 5/11 patriarchs in MT/SP/LXX parallel), " +
       "flood-myths (survivor, decreeing power, warner, vessel, birds, landing " +
       "place across 11 traditions), divine-council-index, theomachy-crossrefs " +
       "(divine-combat motifs), world-ages (precessional ages), or " +
