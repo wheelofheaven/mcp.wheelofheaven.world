@@ -1,6 +1,6 @@
 {
   "name": "@wheelofheaven/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Read-only MCP server for the Wheel of Heaven corpus — wraps the static JSON API at api.wheelofheaven.world",
   "license": "CC0-1.0",
   "type": "module",
