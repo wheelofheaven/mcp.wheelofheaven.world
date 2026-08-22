@@ -49,6 +49,33 @@ export default {
     if (pathname === "/") {
       return Response.json(DISCOVERY);
     }
+    // robots.txt. Per RFC 9309 this file is per-host, so a crawler that
+    // reaches this origin reads this one and never sees www's — which is
+    // why the open policy is restated here rather than centralised with
+    // the `.well-known/` discovery documents. The endpoints above are
+    // POST/SSE and not meaningfully crawlable, but there is nothing here
+    // to hide, so the group stays open rather than inventing Disallow
+    // rules that would read as a narrower policy than the project has.
+    if (pathname === "/robots.txt") {
+      return new Response(
+        [
+          "# Wheel of Heaven — MCP server",
+          "# CC0-1.0 corpus; every crawler allowed, no per-agent exceptions.",
+          "# https://docs.wheelofheaven.world/ai-ingestion/agent-discovery/",
+          "",
+          "User-agent: *",
+          "Content-Signal: search=yes,ai-input=yes,ai-train=yes",
+          "Allow: /",
+          "",
+        ].join("\n"),
+        {
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "public, max-age=3600",
+          },
+        },
+      );
+    }
     // Everything else is a genuine 404. This matters for `/.well-known/oauth-*`
     // in particular: this server has no auth, so RFC 9728 / RFC 8414 discovery
     // must miss cleanly and let the client fall back to anonymous access. A
