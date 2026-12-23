@@ -60,7 +60,7 @@ export default {
       return new Response(
         [
           "# Wheel of Heaven — MCP server",
-          "# CC0-1.0 corpus; every crawler allowed, no per-agent exceptions.",
+          "# Public corpus (CC0-1.0, except library books with their own licence); every crawler allowed, no per-agent exceptions.",
           "# https://docs.wheelofheaven.world/ai-ingestion/agent-discovery/",
           "",
           "User-agent: *",

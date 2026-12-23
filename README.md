@@ -83,4 +83,4 @@ in-memory per isolate for one hour (matching the API's edge-cache TTL).
 
 ## License
 
-CC0-1.0 — like the corpus itself.
+CC0-1.0 — like most of the corpus (library books that state their own licence are the exception).

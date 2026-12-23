@@ -12,7 +12,9 @@ export const INSTRUCTIONS = `Read-only access to the Wheel of Heaven corpus \
 (wheelofheaven.world) — a comparative-mythology research project that reads \
 ancient sources, flood traditions, divine-council material, and precessional \
 cosmology through its declared interpretive framework (the Raëlian canon as \
-interpretive centre). All content is CC0.
+interpretive centre). Content is CC0, except library books that state their own \
+licence, which get_passage returns: the Raëlian books are copyrighted and \
+reproduced with permission, the Tanzil Quran is CC BY 3.0.
 
 Epistemic contract: entries carry a claim_type label — "direct" (explicit in a \
 primary source AND mainstream-uncontroversial), "framework" (explicit in the \
@@ -58,7 +60,8 @@ export function registerTools(server: McpServer): void {
       "Atrahasis, Gilgamesh, Enuma Elish, the Raëlian books, and ~120 more), " +
       "research articles, and newsroom dispatches. Returns ranked matches with " +
       "slugs and URLs; fetch full content with get_entry (wiki/timeline/articles/news). " +
-      "Every result is CC0 and citable by its html URL.",
+      "Every result is citable by its html URL; all of it is CC0 except library " +
+      "books that state their own licence (get_passage returns it).",
     {
       query: z.string().min(1).describe("Search terms, e.g. 'flood survivor vessel' or 'divine council'"),
       section: z
@@ -93,6 +96,7 @@ export function registerTools(server: McpServer): void {
           indexed_documents: corpus.count,
           results: top,
           license: "CC0-1.0",
+          license_exceptions: "Library books state their own licence; get_passage returns it.",
         });
       } catch (e) {
         return apiErr(e);
@@ -260,7 +264,7 @@ export function registerFactTools(server: McpServer): void {
           paragraphs,
           translation: d.translation ?? null,
           attribution: {
-            license: "CC0-1.0",
+            license: d.license ?? "CC0-1.0",
             cite_html: `${WWW_BASE}/library/${book}/${chapter}/`,
             cite_json: `${API_BASE}/v1/library/books/${book}/chapters/${chapter}`,
             project: "Wheel of Heaven",
