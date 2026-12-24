@@ -1,9 +1,14 @@
-# mcp.wheelofheaven.world
+<p align="center">
+  <a href="https://mcp.wheelofheaven.world">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+      <img alt="Wheel of Heaven MCP server: ask the corpus from your AI assistant" src=".github/assets/banner-light.png" width="100%">
+    </picture>
+  </a>
+</p>
 
 Read-only [MCP](https://modelcontextprotocol.io/) server for the Wheel of Heaven corpus.
 It wraps the static JSON API at [api.wheelofheaven.world](https://api.wheelofheaven.world/v1/) so AI agents can search and retrieve the corpus with full epistemic metadata (claim types, editorial passes, citations).
-
-Design rationale and tool-surface spec: `.claude/plans/strategy-mcp-server.md` in the [org `.claude` repo](https://github.com/wheelofheaven/.claude).
 
 ## Endpoints
 
@@ -34,7 +39,7 @@ Fact layer — source-grounded data, no interpretation applied:
 | Tool | Purpose |
 |---|---|
 | `search_corpus` | Fuzzy full-text search over wiki, timeline, library books, articles, and news (~290 documents; token-AND with OR fallback) |
-| `get_entry` | One wiki/timeline/articles/news entry as markdown with `claim_type`, `editorial_pass`, typed related-content edges, and canonical citation URLs; 9-language support via `lang` |
+| `get_entry` | One wiki/timeline/articles/news entry as markdown with `claim_type`, `editorial_pass`, typed related-content edges, and canonical citation URLs; 10-language support via `lang` |
 | `get_passage` | A chapter of a digitized primary source text as numbered paragraphs with stable reference IDs (e.g. `GEN-1:26`); `ref` filters to one verse |
 | `get_source` | Bibliography lookup by stable ID or search — every record carries the source-program classification (family, stance, relation), critical sources included |
 | `compare_traditions` | Rows from the comparative datasets: flood-myths, divine-council-index, theomachy-crossrefs, world-ages, prophets-and-religions |
@@ -51,7 +56,7 @@ Meta:
 
 | Tool | Purpose |
 |---|---|
-| `get_glossary_term` | Core terminology with renderings in all 9 site languages (exact-id match first) |
+| `get_glossary_term` | Core terminology with renderings in all 10 site languages (exact-id match first) |
 
 Resources: the six `/v1/context/*` narrative documents (`woh://context/{overview,hypothesis,terminology,timeline,sources,method}`) plus `woh://llms.txt`.
 
